@@ -1,0 +1,31 @@
+{
+ "name": "Mon cahier de CE1",
+ "short_name": "Cahier CE1",
+ "description": "Jeux de français, de mathématiques et de géométrie pour le CE1, avec Micha.",
+ "lang": "fr",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#e8edf4",
+ "theme_color": "#e8edf4",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

@@ -279,6 +279,22 @@ button:focus-visible{outline:3px solid var(--hl);outline-offset:3px}
 .moneyfig{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;width:100%}
 .moneyfig img{display:block;height:auto;filter:drop-shadow(0 2px 1px rgba(28,43,74,.3))}
 .lesson .moneyfig{justify-content:flex-start;margin:8px 0}
+[data-s="en"]{--accent:#a3195b}
+.listenbar{display:flex;flex-direction:column;align-items:center;gap:6px;margin:2px 0 10px}
+.listenbtn{flex:0 0 auto;width:auto;min-width:170px;padding:10px 22px}
+.choice .fig{display:block;width:100%;max-width:150px;height:auto;margin:0 auto}
+.sheet .figs svg.fig{width:112px;height:auto}
+.heard{font-size:22px}
+.enpic{font-size:40px;line-height:1.1}
+.bigpic{text-align:center}.bigpic .enpic{font-size:72px}.bigpic .sw{width:110px;height:76px}
+.sw{display:inline-block;width:52px;height:38px;border-radius:8px;border:2px solid var(--ink);vertical-align:middle}
+.voc{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:8px 0}
+.voc>div{display:flex;flex-direction:column;align-items:center;gap:2px;background:#f6f8fb;border-radius:10px;padding:8px 6px;text-align:center}
+.voc .enpic{font-size:34px}.voc b{font-size:19px}.voc span{font-size:15px;color:#5a6680}.voc i{font-style:normal;font-weight:700;font-size:24px}
+.voc.ph{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.voc.num{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
+.saybtn{font:inherit;font-size:18px;border:2px solid var(--ink);background:#fff;border-radius:999px;min-width:44px;min-height:40px;cursor:pointer}
+.figs figure span{display:block}
 </style>
 </head>
 <body>
@@ -1028,6 +1044,183 @@ const TEXTS=[
 {id:"l14",title:"Le marché",text:["Le samedi matin, je vais au marché avec papa. Il y a beaucoup de monde et beaucoup de bruit.","Nous achetons des pommes, des carottes et une salade. La marchande me donne toujours une fraise.","Plus loin, il y a le monsieur du fromage et la dame des fleurs. Papa choisit un bouquet pour maman.","Je porte le pain dans mes bras. Il est encore chaud. Sur le chemin du retour, j'en mange un petit bout."]}
 ];
 
+const EN_LEVEL="CE1";
+/* ---------- contenu : anglais (CE1 et CE2) ----------
+   D'après les attendus de fin d'année de CE1 et de CE2 en anglais (éduscol). */
+const EN2=EN_LEVEL==="CE2",ENL="en-GB";
+const lvl=pool=>pool.filter(x=>EN2||x[3]!==2);
+const vis=p=>p.startsWith("<")?p:`<span class="enpic" role="img" aria-hidden="true">${p}</span>`;
+const sw=c=>`<span class="sw" style="background:${c}"></span>`;
+const sayBtn=t=>`<button class="saybtn" type="button" aria-label="Écouter" onclick="say(&quot;${t.replace(/&/g,"&amp;").replace(/"/g,"")}&quot;,&quot;en-GB&quot;)">🔊</button>`;
+const en=t=>`<b lang="en">${t}</b>`;
+const vocLesson=(intro,pool,pics)=>`<p>${intro}</p><p class="muted">Touche 🔊 pour écouter chaque mot, puis répète-le tout haut.</p><div class="voc">${pool.map(p=>`<div>${pics===false?"":vis(p[0])}<b lang="en">${p[1]}</b><span>${p[2]}</span>${sayBtn(p[1])}</div>`).join("")}</div>`;
+/* questions de vocabulaire : image, mot anglais, mot français, écoute, lettres */
+function vocQs(pool,n,pics){
+  const P=sh(pool),all=f=>pool.map(f),qs=[];let i=0;
+  const next=test=>{for(let k=0;k<P.length;k++){const p=P[(i+k)%P.length];if(!test||test(p)){i+=k+1;return p;}}return null;};
+  const why=p=>`${en(p[1])} veut dire « ${p[2]} ».`,simple=p=>/^[a-z]+$/.test(p[1]);
+  const K={
+   link:()=>{const four=take(pool,4);return {t:"link",q:pics===false?"Relie chaque mot anglais à sa traduction.":"Relie chaque image au mot anglais.",pairs:four.map(p=>[pics===false?p[2]:vis(p[0]),p[1]]),sol:four.map(p=>`${p[1]} = ${p[2]}`).join(" · "),why:four.map(p=>`${en(p[1])} = ${p[2]}`).join(" · ")};},
+   pic2word:()=>{const p=next();return {t:"qcm",q:"Quel est le mot anglais ?",fig:`<div class="bigpic">${vis(p[0])}</div>`,a:p[1],d:ds(p[1],all(x=>x[1])),sol:p[1]+" = "+p[2],why:why(p)};},
+   word2pic:()=>{const p=next();return {t:"qcm",q:`Touche la bonne image.<br>${en(p[1])}`,say:p[1],lang:ENL,a:vis(p[0]),d:ds(vis(p[0]),all(x=>vis(x[0]))),sol:p[1]+" = "+p[2],why:why(p)};},
+   listen2pic:()=>{const p=next();return {t:"qcm",q:"Écoute et touche la bonne image.",say:p[1],lang:ENL,audioOnly:true,a:vis(p[0]),d:ds(vis(p[0]),all(x=>vis(x[0]))),sol:p[1]+" = "+p[2],why:why(p)};},
+   en2fr:()=>{const p=next();return {t:"qcm",q:`Que veut dire ${en(p[1])} ?`,say:p[1],lang:ENL,a:p[2],d:ds(p[2],all(x=>x[2])),sol:p[1]+" = "+p[2],why:why(p)};},
+   fr2en:()=>{const p=next();return {t:"qcm",q:`Comment dit-on « ${p[2]} » en anglais ?`,a:p[1],d:ds(p[1],all(x=>x[1])),sol:p[2]+" = "+p[1],why:why(p)};},
+   listen2word:()=>{const p=next();return {t:"qcm",q:"Écoute et choisis le mot que tu entends.",say:p[1],lang:ENL,audioOnly:true,a:p[1],d:ds(p[1],all(x=>x[1])),sol:p[1]+" = "+p[2],why:why(p)};},
+   guess:()=>{const p=next(x=>simple(x)&&x[1].length<=9);return p&&{t:"guess",q:"Trouve le mot anglais, lettre par lettre.",emo:pics===false?null:p[0],hint:"En français : "+p[2],word:p[1],sol:p[1]+" = "+p[2],why:why(p)};},
+   scramble:()=>{const p=next(x=>simple(x)&&x[1].length>=3&&x[1].length<=7);return p&&{t:"order",q:`Remets les lettres dans l'ordre pour écrire le mot anglais : « ${p[2]} ».${pics===false?"":"<br>"+vis(p[0])}`,items:p[1].split(""),sol:p[1]+" = "+p[2],why:why(p)};}
+  };
+  const kinds=pics===false?["link","en2fr","listen2word","fr2en","guess","en2fr","scramble","listen2word","fr2en"]:["link","pic2word","listen2pic","word2pic","guess","en2fr","scramble","listen2word","fr2en","pic2word"];
+  for(const k of kinds){if(qs.length>=n)break;const q=K[k]();if(q)qs.push(q);}
+  while(qs.length<n)qs.push(K.en2fr());
+  return [qs[0]].concat(sh(qs.slice(1)));
+}
+const vocAct=(id,title,sub,intro,pool,pics)=>({id,title,sub,kind:"Vocabulaire",lesson:vocLesson(intro,pool,pics),make(){return vocQs(pool,8,pics);}});
+/* phrases : [anglais, français] */
+const phLesson=(intro,pool)=>`<p>${intro}</p><p class="muted">Touche 🔊 pour écouter, puis répète tout haut.</p><div class="voc ph">${pool.map(p=>`<div><b lang="en">${p[0]}</b><span>${p[1]}</span>${sayBtn(p[0])}</div>`).join("")}</div>`;
+function phQs(pool,n){
+  const P=sh(pool),qs=[];let i=0;const nx=()=>P[i++%P.length],why=p=>`${en(p[0])} veut dire « ${p[1]} ».`;
+  {const four=take(pool,4);qs.push({t:"link",q:"Relie chaque phrase anglaise à sa traduction.",pairs:four.map(p=>[p[0],p[1]]),sol:four.map(p=>`${p[0]} = ${p[1]}`).join(" · "),why:four.map(p=>`${en(p[0])} = ${p[1]}`).join("<br>")});}
+  const K=[
+   ()=>{const p=nx();return {t:"qcm",q:`Que veut dire ${en(p[0])} ?`,say:p[0],lang:ENL,a:p[1],d:ds(p[1],pool.map(x=>x[1])).slice(0,2),sol:p[0]+" = "+p[1],why:why(p)};},
+   ()=>{const p=nx();return {t:"qcm",q:`Comment dit-on « ${p[1]} » en anglais ?`,a:p[0],d:ds(p[0],pool.map(x=>x[0])).slice(0,2),sol:p[1]+" = "+p[0],why:why(p)};},
+   ()=>{const p=nx();return {t:"qcm",q:"Écoute et choisis la phrase que tu entends.",say:p[0],lang:ENL,audioOnly:true,a:p[0],d:ds(p[0],pool.map(x=>x[0])).slice(0,2),sol:p[0]+" = "+p[1],why:why(p)};},
+   ()=>{const c=P.filter(p=>p[0].split(" ").length>=3&&p[0].split(" ").length<=6),p=c[i++%Math.max(1,c.length)];if(!p)return null;return {t:"order",q:`Remets les mots dans l'ordre pour dire : « ${p[1]} »`,items:p[0].split(" "),sol:p[0],why:why(p)};}
+  ];
+  for(let k=0;qs.length<n&&k<40;k++){const q=K[k%K.length]();if(q)qs.push(q);}
+  return [qs[0]].concat(sh(qs.slice(1)));
+}
+const phAct=(id,title,sub,intro,pool)=>({id,title,sub,kind:"Phrases",lesson:phLesson(intro,pool),make(){return phQs(pool,8);}});
+
+const NUM_EN=["zero","one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve","thirteen","fourteen","fifteen","sixteen","seventeen","eighteen","nineteen"],TENS_EN=["","","twenty","thirty","forty","fifty","sixty","seventy","eighty","ninety"];
+const numEn=n=>n<20?NUM_EN[n]:n===100?"one hundred":TENS_EN[Math.floor(n/10)]+(n%10?"-"+NUM_EN[n%10]:"");
+function numQs(lo,hi,pick){
+  const N=pick||(()=>R(lo,hi)),qs=[],seen=new Set(),nx=()=>{let n,g=0;do{n=N();}while(seen.has(n)&&g++<50);seen.add(n);return n;};
+  const near=n=>[n+1,n-1,n+10,n-10,n+2,n*2].filter(x=>x>=lo&&x<=hi&&x!==n);
+  let n=nx();qs.push({t:"num",q:`Écris ce nombre en chiffres : ${en(numEn(n))}`,say:numEn(n),lang:ENL,a:n,sol:numEn(n)+" = "+n,why:`${en(numEn(n))} = ${n}`});
+  n=nx();qs.push({t:"qcm",q:`Comment dit-on ${n} en anglais ?`,a:numEn(n),d:ds(numEn(n),near(n).map(numEn)),sol:n+" = "+numEn(n),why:`${n} se dit ${en(numEn(n))}.`});
+  n=nx();qs.push({t:"num",q:"Écoute et écris le nombre en chiffres.",say:numEn(n),lang:ENL,audioOnly:true,a:n,sol:numEn(n)+" = "+n,why:`${en(numEn(n))} = ${n}`});
+  n=nx();qs.push({t:"num",q:`Écris ce nombre en chiffres : ${en(numEn(n))}`,say:numEn(n),lang:ENL,a:n,sol:numEn(n)+" = "+n,why:`${en(numEn(n))} = ${n}`});
+  if(hi<=20){const a=R(1,Math.min(6,hi-2)),b=R(1,Math.min(6,hi-a));qs.push({t:"num",q:`Calcule et écris le résultat en chiffres :<br>${en(numEn(a)+" and "+numEn(b))}`,say:numEn(a)+" and "+numEn(b),lang:ENL,a:a+b,sol:`${a} + ${b} = ${a+b}`,why:`${a} + ${b} = ${a+b} : ${en(numEn(a+b))}.`});
+    const s=R(lo,hi-3),items=[0,1,2,3].map(k=>numEn(s+k));qs.push({t:"order",q:"Range ces nombres du plus petit au plus grand.",items,sep:", ",sol:items.join(", "),why:items.map((w,k)=>`${en(w)} = ${s+k}`).join(" · ")});}
+  else{const t=R(2,9)*10;qs.push({t:"qcm",q:`Comment dit-on ${t} en anglais ?`,a:numEn(t),d:ds(numEn(t),[numEn(t/10+10),numEn(t+10>90?t-10:t+10),numEn(t/10)]),sol:t+" = "+numEn(t),why:`${t} se dit ${en(numEn(t))}. Les dizaines finissent par « ty ».`});
+    const s=R(2,8)*10,items=[0,10,20].map(k=>numEn(Math.min(100,s+k)));if(new Set(items).size===3)qs.push({t:"order",q:"Range ces nombres du plus petit au plus grand.",items,sep:", ",sol:items.join(", "),why:items.map((w,k)=>`${en(w)} = ${s+k*10}`).join(" · ")});}
+  n=nx();{const w=numEn(n);if(/^[a-z]+$/.test(w))qs.push({t:"guess",q:"Trouve le nombre en anglais, lettre par lettre.",hint:"Le nombre "+n,word:w,sol:n+" = "+w,why:`${n} se dit ${en(w)}.`});}
+  while(qs.length<8){n=nx();qs.push({t:"qcm",q:"Écoute et choisis le nombre que tu entends.",say:numEn(n),lang:ENL,audioOnly:true,a:String(n),d:ds(String(n),near(n).map(String)),sol:numEn(n)+" = "+n,why:`${en(numEn(n))} = ${n}`});}
+  return qs.slice(0,8);
+}
+const DAYS_EN=[["Monday","lundi"],["Tuesday","mardi"],["Wednesday","mercredi"],["Thursday","jeudi"],["Friday","vendredi"],["Saturday","samedi"],["Sunday","dimanche"]];
+const MONTHS_EN=[["January","janvier"],["February","février"],["March","mars"],["April","avril"],["May","mai"],["June","juin"],["July","juillet"],["August","août"],["September","septembre"],["October","octobre"],["November","novembre"],["December","décembre"]];
+function seqQs(L,what,after){
+  const n=L.length,qs=[],ks=sh([...Array(n).keys()]);
+  const s=R(0,n-4),items=L.slice(s,s+4).map(x=>x[0]);qs.push({t:"order",q:`Range ces ${what} dans l'ordre.`,items,sep:", ",sol:items.join(", "),why:L.slice(s,s+4).map(x=>`${en(x[0])} = ${x[1]}`).join(" · ")});
+  for(let j=0;j<2;j++){const k=ks[j],nx=L[(k+1)%n];qs.push({t:"qcm",q:`Quel ${after} vient juste après ${en(L[k][0])} ?`,a:nx[0],d:ds(nx[0],L.filter((_,x)=>x!==k).map(x=>x[0])),sol:L[k][0]+", "+nx[0],why:`Après ${en(L[k][0])} (${L[k][1]}), c'est ${en(nx[0])} (${nx[1]}).`});}
+  for(let j=2;j<4;j++){const p=L[ks[j]];qs.push({t:"qcm",q:`Que veut dire ${en(p[0])} ?`,say:p[0],lang:ENL,a:p[1],d:ds(p[1],L.map(x=>x[1])),sol:p[0]+" = "+p[1],why:`${en(p[0])} veut dire « ${p[1]} ».`});}
+  {const p=L[ks[4]];qs.push({t:"qcm",q:"Écoute et choisis le mot que tu entends.",say:p[0],lang:ENL,audioOnly:true,a:p[0],d:ds(p[0],L.map(x=>x[0])),sol:p[0]+" = "+p[1],why:`${en(p[0])} veut dire « ${p[1]} ».`});}
+  {const p=L[ks[5]];qs.push({t:"qcm",q:`Comment dit-on « ${p[1]} » en anglais ?`,a:p[0],d:ds(p[0],L.map(x=>x[0])),sol:p[1]+" = "+p[0],why:`« ${p[1]} » se dit ${en(p[0])}.`});}
+  {const p=L[ks[6%n]];qs.push({t:"guess",q:`Trouve le mot anglais, lettre par lettre.`,hint:"En français : "+p[1],word:p[0].toLowerCase(),sol:p[0]+" = "+p[1],why:`« ${p[1]} » se dit ${en(p[0])}. En anglais, il prend une majuscule.`});}
+  return [qs[0]].concat(sh(qs.slice(1)));
+}
+/* où est le chat ? */
+function whereFig(k){
+  const cat=(x,y,s)=>`<text x="${x}" y="${y}" font-size="${s||40}" text-anchor="middle">🐱</text>`,box=(x,y,solid)=>`<rect x="${x}" y="${y}" width="64" height="54" rx="3" fill="${solid?"#c9925a":"none"}" stroke="#7a4a1e" stroke-width="3"/>`+(solid?`<path d="M${x} ${y+16}h64" stroke="#7a4a1e" stroke-width="2"/>`:""),
+   table=`<rect x="40" y="62" width="120" height="9" rx="2" fill="#c9925a" stroke="#7a4a1e" stroke-width="2"/><path d="M52 71v44M148 71v44" stroke="#7a4a1e" stroke-width="6"/>`;
+  const D={on:table+cat(100,60),under:table+cat(100,112),in:`<path d="M68 52v62h64V52" fill="#f3e0c8" stroke="#7a4a1e" stroke-width="3"/>`+cat(100,106,36),
+   "next to":box(52,60,true)+cat(150,110),behind:cat(100,72)+box(68,60,true),"in front of":box(68,40,true)+cat(100,112),between:box(14,60,true)+box(122,60,true)+cat(100,110)};
+  return `<svg class="fig" viewBox="0 0 200 124" role="img" aria-label="un chat et ${k==="on"||k==="under"?"une table":"une boîte"}">${D[k]}</svg>`;
+}
+const PREP=lvl([["in","dans","box"],["on","sur","table"],["under","sous","table"],["next to","à côté de","box",2],["behind","derrière","box",2],["in front of","devant","box",2],["between","entre","boxes",2]]);
+const prepS=p=>`The cat is ${p[0]} the ${p[2]}.`;
+
+const EN=[
+phAct("e-hello","Hello!","Dire bonjour, merci, au revoir","Voici les mots pour saluer et être poli en anglais.",lvl([["Hello!","Bonjour !"],["Good morning!","Bonjour ! (le matin)"],["Good afternoon!","Bonjour ! (l'après-midi)"],["Good night!","Bonne nuit !"],["Goodbye!","Au revoir !"],["See you soon!","À bientôt !"],["Thank you!","Merci !"],["Please.","S'il te plaît."],["Sorry!","Pardon !"],["Yes.","Oui."],["No.","Non."],["How are you?","Comment vas-tu ?"],["I'm fine, thank you.","Je vais bien, merci."],["Welcome!","Bienvenue !",2],["See you tomorrow!","À demain !",2]])),
+vocAct("e-colours","Colours","Les couleurs","Les couleurs se disent <b lang=\"en\">colours</b> en anglais.",lvl([[sw("#d6402b"),"red","rouge"],[sw("#2b56c4"),"blue","bleu"],[sw("#2f8f4e"),"green","vert"],[sw("#f2c300"),"yellow","jaune"],[sw("#1c1c1c"),"black","noir"],[sw("#ffffff"),"white","blanc"],[sw("#f48fb1"),"pink","rose"],[sw("#7446ad"),"purple","violet"],[sw("#7a4a1e"),"brown","marron"],[sw("#f28c28"),"orange","orange"],[sw("#9aa0a6"),"grey","gris",2]])),
+{id:"e-numbers",title:"Numbers 1 to 12",sub:"Compter jusqu'à douze",kind:"Calcul",
+ lesson:`<p>Les nombres se disent <b lang="en">numbers</b>.</p><p class="muted">Touche 🔊 pour écouter, puis répète tout haut.</p><div class="voc num">${[1,2,3,4,5,6,7,8,9,10,11,12].map(n=>`<div><i>${n}</i><b lang="en">${numEn(n)}</b>${sayBtn(numEn(n))}</div>`).join("")}</div><p class="ex"><b lang="en">five and two</b> = 5 + 2 = 7 : <b lang="en">seven</b></p>`,
+ make(){return numQs(1,12);}},
+{id:"e-days",title:"The days of the week",sub:"Les jours de la semaine",kind:"Quiz",
+ lesson:`<p>Les sept jours de la semaine. En anglais, ils prennent toujours une <b>majuscule</b> et finissent tous par <b lang="en">day</b>.</p><div class="voc ph">${DAYS_EN.map(p=>`<div><b lang="en">${p[0]}</b><span>${p[1]}</span>${sayBtn(p[0])}</div>`).join("")}</div><p class="ex"><b lang="en">Today is Monday.</b> Aujourd'hui, c'est lundi.</p>`,
+ make(){return seqQs(DAYS_EN,"jours","jour");}},
+vocAct("e-animals","Animals","Les animaux","Les animaux se disent <b lang=\"en\">animals</b>.",lvl([["🐱","cat","chat"],["🐶","dog","chien"],["🐦","bird","oiseau"],["🐟","fish","poisson"],["🐴","horse","cheval"],["🐵","monkey","singe"],["🐻","bear","ours"],["🐭","mouse","souris"],["🐰","rabbit","lapin"],["🦒","giraffe","girafe"],["🦘","kangaroo","kangourou"],["🐊","crocodile","crocodile"],["🦁","lion","lion",2],["🦓","zebra","zèbre",2],["🐯","tiger","tigre",2],["🐍","snake","serpent",2],["🐳","whale","baleine",2]])),
+vocAct("e-weather","The weather","Le temps qu'il fait","Pour demander le temps qu'il fait : <b lang=\"en\">How's the weather?</b> On répond : <b lang=\"en\">It's sunny.</b>",lvl([["☀️","sunny","il y a du soleil"],["🌧️","rainy","il pleut"],["💨","windy","il y a du vent"],["☁️","cloudy","il y a des nuages"],["❄️","snowy","il neige"],["🥵","hot","il fait chaud"],["🥶","cold","il fait froid"],["⛈️","stormy","il y a de l'orage",2]])),
+phAct("e-me","My name is…","Se présenter","Pour te présenter, tu dis ton prénom, ton âge et où tu habites.",lvl([["What's your name?","Comment t'appelles-tu ?"],["My name is Tom.","Je m'appelle Tom."],["How old are you?","Quel âge as-tu ?"],["I am seven.","J'ai sept ans."],["I live in Paris.","J'habite à Paris."],["I am a girl.","Je suis une fille."],["I am a boy.","Je suis un garçon."],["I like apples.","J'aime les pommes."],["I don't like tomatoes.","Je n'aime pas les tomates."],["Where do you live?","Où habites-tu ?",2],["I am from France.","Je viens de France.",2],["I have got a cat.","J'ai un chat.",2],["What's your favourite colour?","Quelle est ta couleur préférée ?",2]])),
+vocAct("e-body","My body","Le corps","Les parties du corps. <b lang=\"en\">Touch your nose!</b> veut dire « Touche ton nez ! ».",lvl([["👁️","eye","œil"],["👂","ear","oreille"],["👃","nose","nez"],["👄","mouth","bouche"],["🦷","tooth","dent"],["✋","hand","main"],["💪","arm","bras"],["🦵","leg","jambe"],["🦶","foot","pied"]])),
+phAct("e-instructions","In the classroom","Les consignes de la classe","En classe d'anglais, la maîtresse ou le maître donne les consignes en anglais.",lvl([["Sit down.","Assieds-toi."],["Stand up.","Lève-toi."],["Listen.","Écoute."],["Look.","Regarde."],["Repeat, please.","Répète, s'il te plaît."],["Clap your hands.","Tape dans tes mains."],["Jump.","Saute."],["Stop.","Arrête."],["Come here.","Viens ici."],["Open your book.","Ouvre ton livre."],["Take a pen.","Prends un stylo."],["Be quiet.","Silence."],["Don't move.","Ne bouge pas.",2],["Roll the dice.","Lance le dé.",2],["It's your turn.","C'est ton tour.",2],["Well done!","Bravo !",2]])),
+vocAct("e-food","Food","La nourriture","Pour dire ce que tu aimes : <b lang=\"en\">I like apples.</b> Pour dire que tu n'aimes pas : <b lang=\"en\">I don't like tomatoes.</b>",lvl([["🍎","apple","pomme"],["🍌","banana","banane"],["🍞","bread","pain"],["🍅","tomato","tomate"],["🍫","chocolate","chocolat"],["🥚","egg","œuf"],["🥛","milk","lait"],["🥞","pancake","crêpe"],["🧀","cheese","fromage"],["🍰","cake","gâteau"],["🍊","orange","orange"],["💧","water","eau"],["🍐","pear","poire",2],["🍓","strawberry","fraise",2],["🥔","potato","pomme de terre",2],["🥕","carrot","carotte",2]])),
+vocAct("e-school","My school bag","Les affaires d'école","Ce que tu as dans ton cartable : <b lang=\"en\">In my school bag, I have a pencil.</b>",lvl([["✏️","pencil","crayon"],["🖊️","pen","stylo"],["📏","ruler","règle"],["✂️","scissors","ciseaux"],["📕","book","livre"],["🎒","school bag","cartable"],["🏫","school","école"],["🚪","door","porte"],["🕒","clock","horloge"],["🖥️","computer","ordinateur",2]])),
+vocAct("e-feelings","How are you?","Dire comment on se sent","Quand on te demande <b lang=\"en\">How are you?</b>, tu réponds par exemple : <b lang=\"en\">I'm happy.</b>",lvl([["😀","happy","content"],["😢","sad","triste"],["😠","angry","en colère"],["😴","tired","fatigué"],["😨","scared","effrayé"],["😋","hungry","qui a faim"],["🤩","excited","tout excité"],["🤒","sick","malade",2]])),
+vocAct("e-family","My family","La famille","Pour présenter ta famille : <b lang=\"en\">This is my brother.</b> Voici mon frère.",lvl([["👩","mum","maman"],["👨","dad","papa"],["👧","sister","sœur"],["👦","brother","frère"],["👵","grandma","mamie"],["👴","grandpa","papi"],["👶","baby","bébé"],["👪","family","famille"],["","parents","parents",2],["","friend","ami",2]]),false),
+vocAct("e-clothes","Clothes","Les vêtements","Pour dire ce que tu portes : <b lang=\"en\">I'm wearing a T-shirt.</b>",lvl([["👕","T-shirt","tee-shirt"],["👗","dress","robe"],["👖","trousers","pantalon"],["🧦","socks","chaussettes"],["👟","shoes","chaussures"],["🎩","hat","chapeau"],["🧥","coat","manteau"],["🧣","scarf","écharpe"],["🧤","gloves","gants"],["👔","shirt","chemise",2]])),
+{id:"e-where",title:"Where is the cat?",sub:EN2?"In, on, under, next to, behind…":"In, on, under",kind:"Quiz",
+ lesson:`<p>Pour demander où est quelque chose : <b lang="en">Where is the cat?</b></p><div class="figs">${PREP.map(p=>`<figure>${whereFig(p[0])}<span><b lang="en">${p[0]}</b> : ${p[1]} ${sayBtn(prepS(p))}</span></figure>`).join("")}</div><p class="ex"><b lang="en">The cat is on the table.</b> Le chat est sur la table.</p>`,
+ make(){const qs=[],P=sh(PREP),all=PREP,g=k=>P[k%P.length];
+  for(let k=0;k<3;k++){const p=g(k);qs.push({t:"qcm",q:`${en("Where is the cat?")}`,fig:whereFig(p[0]),a:prepS(p),d:ds(prepS(p),all.map(prepS)).slice(0,2),sol:prepS(p),why:`${en(p[0])} veut dire « ${p[1]} ».`});}
+  for(let k=3;k<5;k++){const p=g(k);qs.push({t:"qcm",q:"Écoute et touche la bonne image.",say:prepS(p),lang:ENL,audioOnly:true,a:whereFig(p[0]),d:ds(whereFig(p[0]),all.map(x=>whereFig(x[0]))).slice(0,3),sol:prepS(p),why:`${en(prepS(p))} : ${en(p[0])} veut dire « ${p[1]} ».`});}
+  for(let k=5;k<7;k++){const p=g(k);qs.push({t:"qcm",q:`Que veut dire ${en(p[0])} ?`,say:p[0],lang:ENL,a:p[1],d:ds(p[1],all.map(x=>x[1])),sol:p[0]+" = "+p[1],why:`${en(p[0])} veut dire « ${p[1]} ».`});}
+  {const p=g(7);qs.push({t:"order",q:`Remets les mots dans l'ordre pour dire où est le chat.<br>${whereFig(p[0])}`,items:prepS(p).split(" "),sol:prepS(p),why:`${en(prepS(p))} : ${en(p[0])} veut dire « ${p[1]} ».`});}
+  return sh(qs);}},
+{id:"e-can",title:"I can jump!",sub:"Dire ce que l'on sait faire",kind:"Quiz",
+ lesson:(()=>{const V=[["🏊","swim","nager"],["🏃","run","courir"],["💃","dance","danser"],["🎤","sing","chanter"],["🚲","ride a bike","faire du vélo"],["⚽","play football","jouer au football"],["📖","read","lire"],["🎨","paint","peindre"]];
+  return `<p>Pour dire ce que tu sais faire, tu utilises <b lang="en">can</b>. Pour dire ce que tu ne sais pas faire : <b lang="en">can't</b>.</p><p class="ex"><b lang="en">I can swim.</b> Je sais nager.<br><b lang="en">I can't fly.</b> Je ne sais pas voler.<br><b lang="en">Can you dance? Yes, I can. / No, I can't.</b></p><div class="voc">${V.map(p=>`<div>${vis(p[0])}<b lang="en">${p[1]}</b><span>${p[2]}</span>${sayBtn(p[1])}</div>`).join("")}</div>`;})(),
+ make(){const V=[["🏊","swim","nager"],["🏃","run","courir"],["💃","dance","danser"],["🎤","sing","chanter"],["🚲","ride a bike","faire du vélo"],["⚽","play football","jouer au football"],["📖","read","lire"],["🎨","paint","peindre"]],P=sh(V),qs=[];
+  qs.push({t:"link",q:"Relie chaque image au mot anglais.",pairs:P.slice(0,4).map(p=>[vis(p[0]),p[1]]),sol:P.slice(0,4).map(p=>p[1]+" = "+p[2]).join(" · "),why:P.slice(0,4).map(p=>`${en(p[1])} = ${p[2]}`).join(" · ")});
+  {const p=P[4];qs.push({t:"qcm",q:`Que veut dire ${en("I can "+p[1]+".")} ?`,say:"I can "+p[1]+".",lang:ENL,a:`Je sais ${p[2]}.`,d:[`Je ne sais pas ${p[2]}.`,`J'aime ${p[2]}.`],sol:`I can ${p[1]}. = Je sais ${p[2]}.`,why:`${en("I can")} veut dire « je sais » ou « je peux ».`});}
+  {const p=P[5];qs.push({t:"qcm",q:`Que veut dire ${en("I can't "+p[1]+".")} ?`,say:"I can't "+p[1]+".",lang:ENL,a:`Je ne sais pas ${p[2]}.`,d:[`Je sais ${p[2]}.`,`Je n'aime pas ${p[2]}.`],sol:`I can't ${p[1]}. = Je ne sais pas ${p[2]}.`,why:`${en("I can't")} veut dire « je ne sais pas » ou « je ne peux pas ».`});}
+  {const p=P[6];qs.push({t:"order",q:`Remets les mots dans l'ordre pour dire : « Je sais ${p[2]}. »`,items:("I can "+p[1]+".").split(" "),sol:"I can "+p[1]+".",why:`${en("I can "+p[1]+".")} veut dire « Je sais ${p[2]}. »`});}
+  {const p=P[7];qs.push({t:"qcm",q:`Comment dit-on « Je ne sais pas ${p[2]}. » ?`,a:`I can't ${p[1]}.`,d:[`I can ${p[1]}.`,`I like to ${p[1]}.`],sol:`I can't ${p[1]}.`,why:`« Je ne sais pas » se dit ${en("I can't")}.`});}
+  qs.push(take([{t:"qcm",q:`${en("Can a fish swim?")}`,say:"Can a fish swim?",lang:ENL,keep:["Yes, it can.","No, it can't."],a:"Yes, it can.",sol:"Yes, it can.",why:"Un poisson sait nager : <b lang=\"en\">Yes, it can.</b>"},
+   {t:"qcm",q:`${en("Can a cat fly?")}`,say:"Can a cat fly?",lang:ENL,keep:["Yes, it can.","No, it can't."],a:"No, it can't.",sol:"No, it can't.",why:"Un chat ne sait pas voler : <b lang=\"en\">No, it can't.</b>"},
+   {t:"qcm",q:`${en("Can a bird sing?")}`,say:"Can a bird sing?",lang:ENL,keep:["Yes, it can.","No, it can't."],a:"Yes, it can.",sol:"Yes, it can.",why:"Un oiseau sait chanter : <b lang=\"en\">Yes, it can.</b>"},
+   {t:"qcm",q:`${en("Can a dog read?")}`,say:"Can a dog read?",lang:ENL,keep:["Yes, it can.","No, it can't."],a:"No, it can't.",sol:"No, it can't.",why:"Un chien ne sait pas lire : <b lang=\"en\">No, it can't.</b>"}],1)[0]);
+  {const p=P[0];qs.push({t:"qcm",q:"Écoute et touche la bonne image.",say:"I can "+p[1]+".",lang:ENL,audioOnly:true,a:vis(p[0]),d:ds(vis(p[0]),V.map(x=>vis(x[0]))),sol:`I can ${p[1]}. = Je sais ${p[2]}.`,why:`${en("I can "+p[1]+".")} veut dire « Je sais ${p[2]}. »`});}
+  {const p=P[1];qs.push({t:"qcm",q:`Complète : ${en("___ you "+p[1]+"? Yes, I can.")}`,a:"Can",d:["Do","Are"],sol:`Can you ${p[1]}? Yes, I can.`,why:`On pose la question avec ${en("Can you…?")}`});}
+  return [qs[0]].concat(sh(qs.slice(1)));}},
+{id:"e-culture",title:"London and more",sub:"Découvrir les pays où l'on parle anglais",kind:"Quiz",
+ lesson:`<p>On parle anglais dans beaucoup de pays : au <b>Royaume-Uni</b>, en <b>Irlande</b>, aux <b>États-Unis</b>, en <b>Australie</b>…</p><ul><li><b lang="en">London</b> (Londres) est la capitale du Royaume-Uni. Un fleuve la traverse : la Tamise, <b lang="en">the Thames</b>.</li><li><b lang="en">Big Ben</b> est la grande horloge de Londres.</li><li>À Londres, les bus sont <b>rouges</b> et ont <b>deux étages</b>.</li><li>Au Royaume-Uni, on paie en <b>livres</b> (£), pas en euros.</li><li>Le jour de <b lang="en">Pancake Day</b>, on mange des crêpes.</li><li>À Noël, on mange un gâteau appelé <b lang="en">Christmas pudding</b>.</li><li>En Australie vivent les kangourous et les koalas.</li></ul>`,
+ make(){return take([["Quelle est la capitale du Royaume-Uni ?","London",["Paris","New York","Sydney"],"La capitale du Royaume-Uni est Londres, <b lang=\"en\">London</b>."],
+  ["Qu'est-ce que Big Ben ?","une grande horloge à Londres",["un ours en peluche","un gâteau anglais","un bus rouge"],"Big Ben est la grande horloge de Londres."],
+  ["De quelle couleur sont les bus de Londres ?","red",["blue","green","yellow"],"Les bus de Londres sont rouges : <b lang=\"en\">red</b>."],
+  ["Comment s'appelle le fleuve qui traverse Londres ?","the Thames",["the Seine","the Nile","the Amazon"],"C'est la Tamise, <b lang=\"en\">the Thames</b>."],
+  ["Que mange-t-on le jour de Pancake Day ?","des crêpes",["de la dinde","des œufs en chocolat","de la soupe"],"<b lang=\"en\">Pancake</b> veut dire « crêpe »."],
+  ["Avec quelle monnaie paie-t-on au Royaume-Uni ?","la livre (£)",["l'euro (€)","le dollar ($)"],"Au Royaume-Uni, on paie en livres."],
+  ["Dans quel pays vivent les kangourous et les koalas ?","Australia",["Ireland","Canada","England"],"Les kangourous et les koalas vivent en Australie."],
+  ["Quel gâteau mange-t-on à Noël au Royaume-Uni ?","le Christmas pudding",["la galette des rois","la bûche","le pancake"],"C'est le <b lang=\"en\">Christmas pudding</b>."],
+  ["Dans lequel de ces pays parle-t-on anglais ?","les États-Unis",["l'Espagne","l'Italie","l'Allemagne"],"Aux États-Unis, on parle anglais."],
+  ["Combien d'étages ont les célèbres bus de Londres ?","two",["one","three","four"],"Ils ont deux étages : <b lang=\"en\">two</b>."],
+  ["Comment dit-on « Londres » en anglais ?","London",["Londra","Londen","Londre"],"Londres se dit <b lang=\"en\">London</b>."],
+  ["Comment dit-on « Joyeux Noël ! » en anglais ?","Merry Christmas!",["Happy birthday!","Good night!","Happy Easter!"],"<b lang=\"en\">Merry Christmas!</b> veut dire « Joyeux Noël ! »."],
+  ["Comment dit-on « Joyeux anniversaire ! » en anglais ?","Happy birthday!",["Merry Christmas!","Good morning!","Thank you!"],"<b lang=\"en\">Happy birthday!</b> veut dire « Joyeux anniversaire ! »."]
+ ],8).map(([q,a,d,why])=>({t:"qcm",q,a,d,sol:a,why}));}}
+].concat(EN2?[
+{id:"e-numbers2",title:"Numbers 13 to 100",sub:"Les grands nombres",kind:"Calcul",
+ lesson:`<ul><li>De 13 à 19, les nombres finissent par <b lang="en">teen</b> : thirteen, fourteen, fifteen…</li><li>Les dizaines finissent par <b lang="en">ty</b> : twenty, thirty, forty, fifty…</li><li>Ensuite, on colle la dizaine et l'unité : 21 = <b lang="en">twenty-one</b>, 45 = <b lang="en">forty-five</b>.</li></ul><div class="voc num">${[13,14,15,16,17,18,19,20,30,40,50,60,70,80,90,100].map(n=>`<div><i>${n}</i><b lang="en">${numEn(n)}</b>${sayBtn(numEn(n))}</div>`).join("")}</div>`,
+ make(){return numQs(13,100,()=>[R(13,20),R(2,10)*10,R(21,99)][R(0,2)]);}},
+{id:"e-months",title:"The months",sub:"Les mois et la date",kind:"Quiz",
+ lesson:`<p>Les douze mois de l'année. En anglais, ils prennent une <b>majuscule</b>.</p><div class="voc ph">${MONTHS_EN.map(p=>`<div><b lang="en">${p[0]}</b><span>${p[1]}</span>${sayBtn(p[0])}</div>`).join("")}</div><p class="ex"><b lang="en">Today is Thursday, the 25th of April.</b><br>Aujourd'hui, c'est jeudi 25 avril.</p>`,
+ make(){return seqQs(MONTHS_EN,"mois","mois");}},
+{id:"e-time",title:"What time is it?",sub:"Dire l'heure",kind:"Quiz",
+ lesson:`<p>Pour demander l'heure : <b lang="en">What time is it?</b></p><ul><li>L'heure pile : <b lang="en">It's three o'clock.</b> Il est 3 heures.</li><li>Et demie : <b lang="en">It's half past three.</b> Il est 3 heures et demie.</li></ul>${clock(3,0)}<p class="ex"><b lang="en">It's three o'clock.</b></p>`,
+ make(){const T=(hh,m)=>m?`It's half past ${numEn(hh)}.`:`It's ${numEn(hh)} o'clock.`,F=(hh,m)=>m?`Il est ${hh} heure${hh>1?"s":""} et demie.`:`Il est ${hh} heure${hh>1?"s":""}.`,qs=[],hs=sh([1,2,3,4,5,6,7,8,9,10,11,12]);
+  for(let k=0;k<3;k++){const hh=hs[k],m=k===2?30:0,a=T(hh,m);qs.push({t:"qcm",q:en("What time is it?"),fig:clock(hh,m),a,d:ds(a,[T(hh%12+1,m),T((hh+10)%12+1,m),T(hh,m?0:30),T(12,0)]).slice(0,2),sol:a,why:`${en(a)} ${F(hh,m)}`});}
+  for(let k=3;k<5;k++){const hh=hs[k];qs.push({t:"num",q:`Quelle heure est-il ? Écris seulement l'heure en chiffres.<br>${en(T(hh,0))}`,say:T(hh,0),lang:ENL,a:hh,unit:"h",sol:T(hh,0)+" = "+hh+" h",why:`${en(T(hh,0))} ${F(hh,0)}`});}
+  {const hh=hs[5];qs.push({t:"qcm",q:"Écoute et touche la bonne horloge.",say:T(hh,0),lang:ENL,audioOnly:true,a:clock(hh,0),d:[clock(hh%12+1,0),clock((hh+5)%12+1,0)],sol:T(hh,0),why:`${en(T(hh,0))} ${F(hh,0)}`});}
+  {const hh=hs[6];qs.push({t:"order",q:`Remets les mots dans l'ordre pour dire : « ${F(hh,0)} »`,items:T(hh,0).split(" "),sol:T(hh,0),why:`${en(T(hh,0))} ${F(hh,0)}`});}
+  {const hh=hs[7];qs.push({t:"qcm",q:`Que veut dire ${en(T(hh,30))} ?`,say:T(hh,30),lang:ENL,a:F(hh,30),d:[F(hh,0),F(hh%12+1,30)],sol:T(hh,30)+" = "+F(hh,30),why:`${en("half past")} veut dire « et demie ».`});}
+  return sh(qs);}},
+vocAct("e-house","My house","Les pièces de la maison","Pour dire où tu es : <b lang=\"en\">I am in the kitchen.</b> Je suis dans la cuisine.",[["🏠","house","maison"],["🛏️","bedroom","chambre"],["🍳","kitchen","cuisine"],["🛋️","living room","salon"],["🛁","bathroom","salle de bain"],["🌳","garden","jardin"],["🚪","door","porte"],["🚗","garage","garage"]],false),
+{id:"e-grammar",title:"Little words",sub:"Le pluriel, he ou she, is ou are",kind:"Quiz",
+ lesson:`<ul><li><b>Le pluriel</b> : on ajoute souvent un <b>s</b>. <b lang="en">one cat, two cats</b>. Attention : <b lang="en">one child, two children</b> ; <b lang="en">one foot, two feet</b>.</li><li><b lang="en">he</b> pour un garçon, <b lang="en">she</b> pour une fille, <b lang="en">it</b> pour un animal ou un objet.</li><li><b lang="en">my</b> : mon, ma, mes. <b lang="en">your</b> : ton, ta, tes.</li><li><b lang="en">There is</b> one dog. <b lang="en">There are</b> two dogs.</li><li><b lang="en">I have got</b> a cat. <b lang="en">She has got</b> a dog.</li></ul>`,
+ make(){const B=(t,a,d,why)=>({t:"qcm",q:"Choisis le bon mot.<br>"+en(t),a,d,sol:t.replace("___",a),why});
+  return take([B("One cat, two ___.","cats",["cat","cates"],"Au pluriel, on ajoute un s : cats."),B("One dog, three ___.","dogs",["dog","doges"],"Au pluriel, on ajoute un s : dogs."),
+   B("One child, two ___.","children",["childs","child"],"Le pluriel de child est children."),B("One foot, two ___.","feet",["foots","foot"],"Le pluriel de foot est feet."),B("One tooth, two ___.","teeth",["tooths","tooth"],"Le pluriel de tooth est teeth."),
+   B("Tom is a boy. ___ is eight.","He",["She","It"],"Pour un garçon, on dit he."),B("Lily is a girl. ___ is seven.","She",["He","It"],"Pour une fille, on dit she."),B("This is my cat. ___ is black.","It",["He is","They"],"Pour un animal, on dit it."),
+   B("There ___ two dogs.","are",["is","am"],"Avec plusieurs choses : there are."),B("There ___ one apple.","is",["are","am"],"Avec une seule chose : there is."),
+   B("I ___ got a sister.","have",["has","am"],"Avec I, on dit have got."),B("She ___ got a brother.","has",["have","is"],"Avec he ou she, on dit has got."),
+   B("Hello! ___ name is Tom.","My",["Your","I"],"My name : mon prénom."),B("What's ___ name?","your",["my","you"],"Your name : ton prénom."),
+   B("I ___ eight years old.","am",["is","are"],"Avec I, on dit am."),B("You ___ my friend.","are",["is","am"],"Avec you, on dit are.")
+  ],8);}}
+]:[]);
+
 const SUBJECTS=[
  {id:"fr",name:"Français",tag:"Grammaire, conjugaison, orthographe, vocabulaire",acts:FR},
  {id:"ma",name:"Mathématiques",tag:"Nombres, calcul, problèmes, mesures",acts:MA},
@@ -1071,6 +1264,9 @@ function buildPlan(acts){
   return seq;
 }
 SUBJECTS.forEach(sb=>sb.plan=buildPlan(sb.acts));
+/* matière en bonus (anglais au CE1 et au CE2) : elle ne compte pas pour valider la soirée */
+const EXTRA=typeof EN!=="undefined"?[{id:"en",name:"Anglais",tag:"Mots, phrases, écoute",acts:EN}]:[];
+EXTRA.forEach(sb=>sb.plan=buildPlan(sb.acts));
 const weekText=()=>TEXTS[Math.floor(Math.min(st.cur,TOTAL-1)/5)%TEXTS.length];
 
 /* ---------- Micha ---------- */
@@ -1139,7 +1335,7 @@ const pointsEl=()=>h("span",{class:"points","aria-label":st.points+" points"},h(
 
 function home(){
   const fin=st.cur>=TOTAL,k=SUBJECTS.filter(sb=>st.done[sb.id]).length;
-  const rest=!fin&&st.day===today()&&!more&&!k&&!st.done.lec;
+  const rest=!fin&&st.day===today()&&!more&&!k&&!st.done.lec&&!st.done.en;
   const say=fin?"Miaou ! Tu as terminé toute l'année. Bravo !":rest?"Ronron… La soirée est terminée. À demain !":k?`Encore ${3-k} jeu${3-k>1?"x":""} et la soirée est gagnée !`:"Miaou ! Trois jeux nous attendent ce soir.";
   const pct=st.cur?Math.max(1,Math.round(st.cur/TOTAL*100)):0;
   let card;
@@ -1151,6 +1347,8 @@ function home(){
     card=h("div",{class:"tonight"},h("h2",null,`Soirée ${st.cur+1} : les jeux de ce soir`),
       SUBJECTS.map(sb=>{const a=sb.plan[st.cur],d=!!st.done[sb.id];
         return h("button",{class:"tn"+(d?" done":""),type:"button","data-s":sb.id,tap:()=>lesson(sb,a,"home")},h("small",null,sb.name),h("span",{class:"go"},d?"✓ Validé":"Jouer ›"),h("b",null,a.title));}),
+      EXTRA.map(sb=>{const a=sb.plan[st.cur],d=!!st.done[sb.id];
+        return h("button",{class:"tn"+(d?" done":""),type:"button","data-s":sb.id,tap:()=>lesson(sb,a,"home")},h("small",null,sb.name+" · en bonus"),h("span",{class:"go"},d?"✓ Validé":"Jouer ›"),h("b",null,a.title));}),
       h("button",{class:"tn"+(st.done.lec?" done":""),type:"button","data-s":"le",tap:()=>reading(tx,"home")},h("small",null,"Lecture chronométrée · en bonus"),h("span",{class:"go"},st.done.lec?"✓ Lu":"Lire ›"),h("b",null,tx.title)));
   }
   let reset;
@@ -1166,7 +1364,7 @@ function home(){
       h("div",{class:"bar"},h("i",{style:`width:${Math.max(st.cur?2:0,st.cur/TOTAL*100)}%`}))),
     card,
     h("h2",null,"Tous les jeux"),
-    h("div",{class:"subjects"},SUBJECTS.map(sb=>{
+    h("div",{class:"subjects"},SUBJECTS.concat(EXTRA).map(sb=>{
       const got=sb.acts.reduce((t,a)=>t+(st.stars[a.id]||0),0);
       return h("button",{class:"subj",type:"button","data-s":sb.id,tap:()=>subject(sb)},h("b",null,sb.name),h("span",null,sb.tag),
         h("span",{class:"count"},`${sb.acts.length} jeux · ${got} étoile${got>1?"s":""} sur ${sb.acts.length*3}`));}),
@@ -1203,7 +1401,7 @@ function play(){
     }};
   show(sb.id,topBar("Quitter",()=>goBack(sb,S.from),`${a.title} · question ${i+1} sur ${qs.length}`),
     h("div",{class:"bar"},h("i",{style:`width:${i/qs.length*100}%`})),
-    h("p",{class:"prompt",html:q.q}),stage,fb,actions);
+    h("p",{class:"prompt",html:q.q}),q.say?listenBar(q):null,stage,fb,actions);
   ENG[q.t](q,ctx);
 }
 function solOf(q){
@@ -1244,11 +1442,11 @@ function recap(){
 }
 
 /* ---------- sauvegarde de la progression : code à copier et QR code ---------- */
-const allActs=()=>SUBJECTS.flatMap(sb=>sb.acts);
+const allActs=()=>SUBJECTS.concat(EXTRA).flatMap(sb=>sb.acts);
 /* Version courte de la progression, assez petite pour tenir dans un QR code. */
 function packState(){
   const acts=allActs(),p=Math.max(0,Math.min(st.points,4294967295)),c=Math.max(0,Math.min(st.cur,TOTAL));
-  const b=[1,acts.length,TEXTS.length,c>>8&255,c&255,p>>>24&255,p>>>16&255,p>>>8&255,p&255,(st.done.fr?1:0)|(st.done.ma?2:0)|(st.done.ge?4:0)|(st.done.lec?8:0)];
+  const b=[1,acts.length,TEXTS.length,c>>8&255,c&255,p>>>24&255,p>>>16&255,p>>>8&255,p&255,(st.done.fr?1:0)|(st.done.ma?2:0)|(st.done.ge?4:0)|(st.done.lec?8:0)|(st.done.en?16:0)];
   for(let i=0;i<acts.length;i+=4){let v=0;for(let k=0;k<4&&i+k<acts.length;k++)v|=((st.stars[acts[i+k].id]||0)&3)<<(k*2);b.push(v);}
   for(const t of TEXTS){const r=st.read[t.id];b.push(r?Math.min(255,r.best):0,r?Math.min(255,r.last):0,r?Math.min(255,r.n):0);}
   b.push(b.reduce((x,y)=>(x*31+y)%251,7));
@@ -1258,11 +1456,11 @@ function unpackState(str){
   try{
     const bin=atob(str.replace(/-/g,"+").replace(/_/g,"/")),b=[...bin].map(ch=>ch.charCodeAt(0)),acts=allActs();
     const sum=b.pop();if(b.reduce((x,y)=>(x*31+y)%251,7)!==sum)return null;
-    if(b[0]!==1||b[1]!==acts.length||b[2]!==TEXTS.length)return null;
+    const na=b[1];if(b[0]!==1||na>acts.length||b[2]!==TEXTS.length)return null;
     const o={stars:{},points:((b[5]<<24)|(b[6]<<16)|(b[7]<<8)|b[8])>>>0,cur:Math.min(TOTAL,(b[3]<<8)|b[4]),done:{},day:"",read:{}};
-    if(b[9]&1)o.done.fr=1;if(b[9]&2)o.done.ma=1;if(b[9]&4)o.done.ge=1;if(b[9]&8)o.done.lec=1;
+    if(b[9]&1)o.done.fr=1;if(b[9]&2)o.done.ma=1;if(b[9]&4)o.done.ge=1;if(b[9]&8)o.done.lec=1;if(b[9]&16)o.done.en=1;
     let k=10;
-    for(let i=0;i<acts.length;i+=4,k++)for(let j=0;j<4&&i+j<acts.length;j++){const v=b[k]>>(j*2)&3;if(v)o.stars[acts[i+j].id]=v;}
+    for(let i=0;i<na;i+=4,k++)for(let j=0;j<4&&i+j<na;j++){const v=b[k]>>(j*2)&3;if(v)o.stars[acts[i+j].id]=v;}
     for(const t of TEXTS){const [best,last,n]=[b[k],b[k+1],b[k+2]];k+=3;if(n)o.read[t.id]={best,last,n};}
     return k===b.length?o:null;
   }catch(_){return null;}
@@ -1606,7 +1804,19 @@ draw(q,ctx){
 };
 /* ---------- nouveaux moteurs de jeu ---------- */
 const canSpeak="speechSynthesis" in window&&typeof SpeechSynthesisUtterance!=="undefined";
-function say(t){try{const u=new SpeechSynthesisUtterance(t);u.lang="fr-FR";u.rate=.8;speechSynthesis.cancel();speechSynthesis.speak(u);}catch(_){}}
+function say(t,lang){try{lang=lang||"fr-FR";const u=new SpeechSynthesisUtterance(t);u.lang=lang;
+  const vs=speechSynthesis.getVoices().filter(v=>v.lang&&v.lang.replace("_","-").toLowerCase().startsWith(lang.slice(0,2).toLowerCase())),best=vs.find(v=>v.lang.replace("_","-")===lang)||vs[0];
+  if(best)u.voice=best;u.rate=lang.startsWith("en")?.82:.8;speechSynthesis.cancel();speechSynthesis.speak(u);}catch(_){}}
+if(canSpeak)try{speechSynthesis.getVoices();}catch(_){}
+/* bouton d'écoute d'une question ; si l'appareil ne parle pas, on peut afficher le texte */
+function listenBar(q){
+  const lang=q.lang||"fr-FR",eng=lang.startsWith("en"),bar=h("div",{class:"listenbar"});
+  if(canSpeak)bar.append(h("button",{class:eng?"btn listenbtn":"linkbtn listen",type:"button",tap:()=>say(q.say,lang)},eng?"🔊 Listen":"🔊 Écouter le mot"));
+  if(q.audioOnly){const t=h("b",{class:"heard",lang:eng?"en":"fr"},q.say);
+    if(canSpeak){t.hidden=true;bar.append(h("button",{class:"linkbtn",type:"button",tap:()=>{t.hidden=false;}},"Je n'entends rien : afficher les mots"));setTimeout(()=>say(q.say,lang),350);}
+    bar.append(t);}
+  return bar.childNodes.length?bar:null;
+}
 const bigEmo=e=>`<div class="bigemo" role="img" aria-label="image">${e}</div>`;
 const euro=c=>c%100?(c/100).toFixed(2).replace(".",",")+" €":c/100+" €";
 
@@ -1614,7 +1824,6 @@ const euro=c=>c%100?(c/100).toFixed(2).replace(".",",")+" €":c/100+" €";
 ENG.fill=function(q,ctx){
   const slots=[];let cur=0,locked=false;
   if(q.emo)ctx.stage.append(h("div",{html:bigEmo(q.emo)}));
-  if(q.say&&canSpeak)ctx.stage.append(h("button",{class:"linkbtn listen",type:"button",tap:()=>say(q.say)},"🔊 Écouter le mot"));
   const word=h("div",{class:"gapword"}),mark=()=>slots.forEach((s,k)=>s.classList.toggle("cur",k===cur&&!locked));
   q.tpl.split("_").forEach((part,i,arr)=>{
     if(part)word.append(h("span",null,part));
@@ -1728,7 +1937,7 @@ ENG.guess=function(q,ctx){
     return swap(qs,[1,3,5],[payQ(R(12,48)*100,[2000,1000,500,200,100],true,t[0]),payQ(R(2,9)*100+[20,50,70,80][R(0,3)],[500,200,100,50,20,10],false,t[1]),payQ(R(11,45)*100+[50,60,90][R(0,2)],[2000,1000,500,200,100,50,20,10],true,t[2])]);
   },N_PAY);
 })();
-window.__SUBJECTS=SUBJECTS;window.__st=()=>st;
+window.__SUBJECTS=SUBJECTS.concat(EXTRA);window.__st=()=>st;
 (function(){
   const m=location.hash.match(/^#p=([A-Za-z0-9_-]+)$/);
   if(m){

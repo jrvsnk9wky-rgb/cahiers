@@ -279,6 +279,22 @@ button:focus-visible{outline:3px solid var(--hl);outline-offset:3px}
 .moneyfig{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;width:100%}
 .moneyfig img{display:block;height:auto;filter:drop-shadow(0 2px 1px rgba(28,43,74,.3))}
 .lesson .moneyfig{justify-content:flex-start;margin:8px 0}
+[data-s="en"]{--accent:#a3195b}
+.listenbar{display:flex;flex-direction:column;align-items:center;gap:6px;margin:2px 0 10px}
+.listenbtn{flex:0 0 auto;width:auto;min-width:170px;padding:10px 22px}
+.choice .fig{display:block;width:100%;max-width:150px;height:auto;margin:0 auto}
+.sheet .figs svg.fig{width:112px;height:auto}
+.heard{font-size:22px}
+.enpic{font-size:40px;line-height:1.1}
+.bigpic{text-align:center}.bigpic .enpic{font-size:72px}.bigpic .sw{width:110px;height:76px}
+.sw{display:inline-block;width:52px;height:38px;border-radius:8px;border:2px solid var(--ink);vertical-align:middle}
+.voc{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:8px 0}
+.voc>div{display:flex;flex-direction:column;align-items:center;gap:2px;background:#f6f8fb;border-radius:10px;padding:8px 6px;text-align:center}
+.voc .enpic{font-size:34px}.voc b{font-size:19px}.voc span{font-size:15px;color:#5a6680}.voc i{font-style:normal;font-weight:700;font-size:24px}
+.voc.ph{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.voc.num{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
+.saybtn{font:inherit;font-size:18px;border:2px solid var(--ink);background:#fff;border-radius:999px;min-width:44px;min-height:40px;cursor:pointer}
+.figs figure span{display:block}
 </style>
 </head>
 <body>
@@ -989,6 +1005,9 @@ function buildPlan(acts){
   return seq;
 }
 SUBJECTS.forEach(sb=>sb.plan=buildPlan(sb.acts));
+/* matière en bonus (anglais au CE1 et au CE2) : elle ne compte pas pour valider la soirée */
+const EXTRA=typeof EN!=="undefined"?[{id:"en",name:"Anglais",tag:"Mots, phrases, écoute",acts:EN}]:[];
+EXTRA.forEach(sb=>sb.plan=buildPlan(sb.acts));
 const weekText=()=>TEXTS[Math.floor(Math.min(st.cur,TOTAL-1)/5)%TEXTS.length];
 
 /* ---------- Micha ---------- */
@@ -1057,7 +1076,7 @@ const pointsEl=()=>h("span",{class:"points","aria-label":st.points+" points"},h(
 
 function home(){
   const fin=st.cur>=TOTAL,k=SUBJECTS.filter(sb=>st.done[sb.id]).length;
-  const rest=!fin&&st.day===today()&&!more&&!k&&!st.done.lec;
+  const rest=!fin&&st.day===today()&&!more&&!k&&!st.done.lec&&!st.done.en;
   const say=fin?"Miaou ! Tu as terminé toute l'année. Bravo !":rest?"Ronron… La soirée est terminée. À demain !":k?`Encore ${3-k} jeu${3-k>1?"x":""} et la soirée est gagnée !`:"Miaou ! Trois jeux nous attendent ce soir.";
   const pct=st.cur?Math.max(1,Math.round(st.cur/TOTAL*100)):0;
   let card;
@@ -1069,6 +1088,8 @@ function home(){
     card=h("div",{class:"tonight"},h("h2",null,`Soirée ${st.cur+1} : les jeux de ce soir`),
       SUBJECTS.map(sb=>{const a=sb.plan[st.cur],d=!!st.done[sb.id];
         return h("button",{class:"tn"+(d?" done":""),type:"button","data-s":sb.id,tap:()=>lesson(sb,a,"home")},h("small",null,sb.name),h("span",{class:"go"},d?"✓ Validé":"Jouer ›"),h("b",null,a.title));}),
+      EXTRA.map(sb=>{const a=sb.plan[st.cur],d=!!st.done[sb.id];
+        return h("button",{class:"tn"+(d?" done":""),type:"button","data-s":sb.id,tap:()=>lesson(sb,a,"home")},h("small",null,sb.name+" · en bonus"),h("span",{class:"go"},d?"✓ Validé":"Jouer ›"),h("b",null,a.title));}),
       h("button",{class:"tn"+(st.done.lec?" done":""),type:"button","data-s":"le",tap:()=>reading(tx,"home")},h("small",null,"Lecture chronométrée · en bonus"),h("span",{class:"go"},st.done.lec?"✓ Lu":"Lire ›"),h("b",null,tx.title)));
   }
   let reset;
@@ -1084,7 +1105,7 @@ function home(){
       h("div",{class:"bar"},h("i",{style:`width:${Math.max(st.cur?2:0,st.cur/TOTAL*100)}%`}))),
     card,
     h("h2",null,"Tous les jeux"),
-    h("div",{class:"subjects"},SUBJECTS.map(sb=>{
+    h("div",{class:"subjects"},SUBJECTS.concat(EXTRA).map(sb=>{
       const got=sb.acts.reduce((t,a)=>t+(st.stars[a.id]||0),0);
       return h("button",{class:"subj",type:"button","data-s":sb.id,tap:()=>subject(sb)},h("b",null,sb.name),h("span",null,sb.tag),
         h("span",{class:"count"},`${sb.acts.length} jeux · ${got} étoile${got>1?"s":""} sur ${sb.acts.length*3}`));}),
@@ -1121,7 +1142,7 @@ function play(){
     }};
   show(sb.id,topBar("Quitter",()=>goBack(sb,S.from),`${a.title} · question ${i+1} sur ${qs.length}`),
     h("div",{class:"bar"},h("i",{style:`width:${i/qs.length*100}%`})),
-    h("p",{class:"prompt",html:q.q}),stage,fb,actions);
+    h("p",{class:"prompt",html:q.q}),q.say?listenBar(q):null,stage,fb,actions);
   ENG[q.t](q,ctx);
 }
 function solOf(q){
@@ -1162,11 +1183,11 @@ function recap(){
 }
 
 /* ---------- sauvegarde de la progression : code à copier et QR code ---------- */
-const allActs=()=>SUBJECTS.flatMap(sb=>sb.acts);
+const allActs=()=>SUBJECTS.concat(EXTRA).flatMap(sb=>sb.acts);
 /* Version courte de la progression, assez petite pour tenir dans un QR code. */
 function packState(){
   const acts=allActs(),p=Math.max(0,Math.min(st.points,4294967295)),c=Math.max(0,Math.min(st.cur,TOTAL));
-  const b=[1,acts.length,TEXTS.length,c>>8&255,c&255,p>>>24&255,p>>>16&255,p>>>8&255,p&255,(st.done.fr?1:0)|(st.done.ma?2:0)|(st.done.ge?4:0)|(st.done.lec?8:0)];
+  const b=[1,acts.length,TEXTS.length,c>>8&255,c&255,p>>>24&255,p>>>16&255,p>>>8&255,p&255,(st.done.fr?1:0)|(st.done.ma?2:0)|(st.done.ge?4:0)|(st.done.lec?8:0)|(st.done.en?16:0)];
   for(let i=0;i<acts.length;i+=4){let v=0;for(let k=0;k<4&&i+k<acts.length;k++)v|=((st.stars[acts[i+k].id]||0)&3)<<(k*2);b.push(v);}
   for(const t of TEXTS){const r=st.read[t.id];b.push(r?Math.min(255,r.best):0,r?Math.min(255,r.last):0,r?Math.min(255,r.n):0);}
   b.push(b.reduce((x,y)=>(x*31+y)%251,7));
@@ -1176,11 +1197,11 @@ function unpackState(str){
   try{
     const bin=atob(str.replace(/-/g,"+").replace(/_/g,"/")),b=[...bin].map(ch=>ch.charCodeAt(0)),acts=allActs();
     const sum=b.pop();if(b.reduce((x,y)=>(x*31+y)%251,7)!==sum)return null;
-    if(b[0]!==1||b[1]!==acts.length||b[2]!==TEXTS.length)return null;
+    const na=b[1];if(b[0]!==1||na>acts.length||b[2]!==TEXTS.length)return null;
     const o={stars:{},points:((b[5]<<24)|(b[6]<<16)|(b[7]<<8)|b[8])>>>0,cur:Math.min(TOTAL,(b[3]<<8)|b[4]),done:{},day:"",read:{}};
-    if(b[9]&1)o.done.fr=1;if(b[9]&2)o.done.ma=1;if(b[9]&4)o.done.ge=1;if(b[9]&8)o.done.lec=1;
+    if(b[9]&1)o.done.fr=1;if(b[9]&2)o.done.ma=1;if(b[9]&4)o.done.ge=1;if(b[9]&8)o.done.lec=1;if(b[9]&16)o.done.en=1;
     let k=10;
-    for(let i=0;i<acts.length;i+=4,k++)for(let j=0;j<4&&i+j<acts.length;j++){const v=b[k]>>(j*2)&3;if(v)o.stars[acts[i+j].id]=v;}
+    for(let i=0;i<na;i+=4,k++)for(let j=0;j<4&&i+j<na;j++){const v=b[k]>>(j*2)&3;if(v)o.stars[acts[i+j].id]=v;}
     for(const t of TEXTS){const [best,last,n]=[b[k],b[k+1],b[k+2]];k+=3;if(n)o.read[t.id]={best,last,n};}
     return k===b.length?o:null;
   }catch(_){return null;}
@@ -1524,7 +1545,19 @@ draw(q,ctx){
 };
 /* ---------- nouveaux moteurs de jeu ---------- */
 const canSpeak="speechSynthesis" in window&&typeof SpeechSynthesisUtterance!=="undefined";
-function say(t){try{const u=new SpeechSynthesisUtterance(t);u.lang="fr-FR";u.rate=.8;speechSynthesis.cancel();speechSynthesis.speak(u);}catch(_){}}
+function say(t,lang){try{lang=lang||"fr-FR";const u=new SpeechSynthesisUtterance(t);u.lang=lang;
+  const vs=speechSynthesis.getVoices().filter(v=>v.lang&&v.lang.replace("_","-").toLowerCase().startsWith(lang.slice(0,2).toLowerCase())),best=vs.find(v=>v.lang.replace("_","-")===lang)||vs[0];
+  if(best)u.voice=best;u.rate=lang.startsWith("en")?.82:.8;speechSynthesis.cancel();speechSynthesis.speak(u);}catch(_){}}
+if(canSpeak)try{speechSynthesis.getVoices();}catch(_){}
+/* bouton d'écoute d'une question ; si l'appareil ne parle pas, on peut afficher le texte */
+function listenBar(q){
+  const lang=q.lang||"fr-FR",eng=lang.startsWith("en"),bar=h("div",{class:"listenbar"});
+  if(canSpeak)bar.append(h("button",{class:eng?"btn listenbtn":"linkbtn listen",type:"button",tap:()=>say(q.say,lang)},eng?"🔊 Listen":"🔊 Écouter le mot"));
+  if(q.audioOnly){const t=h("b",{class:"heard",lang:eng?"en":"fr"},q.say);
+    if(canSpeak){t.hidden=true;bar.append(h("button",{class:"linkbtn",type:"button",tap:()=>{t.hidden=false;}},"Je n'entends rien : afficher les mots"));setTimeout(()=>say(q.say,lang),350);}
+    bar.append(t);}
+  return bar.childNodes.length?bar:null;
+}
 const bigEmo=e=>`<div class="bigemo" role="img" aria-label="image">${e}</div>`;
 const euro=c=>c%100?(c/100).toFixed(2).replace(".",",")+" €":c/100+" €";
 
@@ -1532,7 +1565,6 @@ const euro=c=>c%100?(c/100).toFixed(2).replace(".",",")+" €":c/100+" €";
 ENG.fill=function(q,ctx){
   const slots=[];let cur=0,locked=false;
   if(q.emo)ctx.stage.append(h("div",{html:bigEmo(q.emo)}));
-  if(q.say&&canSpeak)ctx.stage.append(h("button",{class:"linkbtn listen",type:"button",tap:()=>say(q.say)},"🔊 Écouter le mot"));
   const word=h("div",{class:"gapword"}),mark=()=>slots.forEach((s,k)=>s.classList.toggle("cur",k===cur&&!locked));
   q.tpl.split("_").forEach((part,i,arr)=>{
     if(part)word.append(h("span",null,part));
@@ -1646,7 +1678,7 @@ ENG.guess=function(q,ctx){
     return swap(qs,[1,3,5],[payQ(R(12,48)*100,[2000,1000,500,200,100],true,t[0]),payQ(R(2,9)*100+[20,50,70,80][R(0,3)],[500,200,100,50,20,10],false,t[1]),payQ(R(11,45)*100+[50,60,90][R(0,2)],[2000,1000,500,200,100,50,20,10],true,t[2])]);
   },N_PAY);
 })();
-window.__SUBJECTS=SUBJECTS;window.__st=()=>st;
+window.__SUBJECTS=SUBJECTS.concat(EXTRA);window.__st=()=>st;
 (function(){
   const m=location.hash.match(/^#p=([A-Za-z0-9_-]+)$/);
   if(m){

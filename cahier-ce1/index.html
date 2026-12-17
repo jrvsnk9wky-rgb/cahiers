@@ -295,6 +295,9 @@ button:focus-visible{outline:3px solid var(--hl);outline-offset:3px}
 .voc.num{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
 .saybtn{font:inherit;font-size:18px;border:2px solid var(--ink);background:#fff;border-radius:999px;min-width:44px;min-height:40px;cursor:pointer}
 .figs figure span{display:block}
+.sling{display:block;width:100%;max-width:800px;aspect-ratio:16/9;height:auto;touch-action:none;border:2px solid var(--ink);border-radius:12px;background:#eaf2fb;cursor:grab}
+.reward{margin-top:14px}
+.reward p{margin:4px 0 10px}
 </style>
 </head>
 <body>
@@ -1363,6 +1366,7 @@ function home(){
     h("div",{class:"prog"},h("div",{class:"progline"},h("b",null,`${st.cur} soirée${st.cur>1?"s":""} terminée${st.cur>1?"s":""} sur ${TOTAL}`),h("span",null,pct+" %")),
       h("div",{class:"bar"},h("i",{style:`width:${Math.max(st.cur?2:0,st.cur/TOTAL*100)}%`}))),
     card,
+    rewardCard(),
     h("h2",null,"Tous les jeux"),
     h("div",{class:"subjects"},SUBJECTS.concat(EXTRA).map(sb=>{
       const got=sb.acts.reduce((t,a)=>t+(st.stars[a.id]||0),0);
@@ -1937,6 +1941,133 @@ ENG.guess=function(q,ctx){
     return swap(qs,[1,3,5],[payQ(R(12,48)*100,[2000,1000,500,200,100],true,t[0]),payQ(R(2,9)*100+[20,50,70,80][R(0,3)],[500,200,100,50,20,10],false,t[1]),payQ(R(11,45)*100+[50,60,90][R(0,2)],[2000,1000,500,200,100,50,20,10],true,t[2])]);
   },N_PAY);
 })();
+/* ---------- récompense : le lance-pierre de Micha ----------
+   Une partie coûte environ deux soirées de points. La partie elle-même ne rapporte rien. */
+const SLING_COST=600;
+function rewardCard(){
+  const ok=st.points>=SLING_COST;
+  return h("div",{class:"tonight reward"},h("h2",null,"Récompense : le lance-pierre de Micha"),
+    ok?h("p",null,`Bravo, tu as assez de points ! Une partie coûte ${fmt(SLING_COST)} points.`)
+      :h("p",null,`Encore ${fmt(SLING_COST-st.points)} points pour débloquer une partie, environ deux soirées de jeux.`),
+    ok?h("div",{class:"actions"},h("button",{class:"btn go",type:"button",tap:()=>sling(home)},`Jouer (− ${fmt(SLING_COST)} points)`))
+      :h("div",{class:"bar"},h("i",{style:`width:${Math.min(100,st.points/SLING_COST*100)}%`})));
+}
+function sling(back){
+  if(st.points<SLING_COST){back();return;}
+  st.points-=SLING_COST;save();
+  const W=800,H=450,G=392,SX=130,SY=300,MAXP=110,GR=900,dpr=Math.min(2,window.devicePixelRatio||1);
+  const cv=h("canvas",{class:"sling",width:W*dpr,height:H*dpr,role:"img","aria-label":"Lance-pierre : tire la balle vers l'arrière, puis lâche pour détruire la construction"});
+  const c=cv.getContext("2d");c.setTransform(dpr,0,0,dpr,0,0);
+  const info=h("p",{class:"muted","aria-live":"polite"});
+  const MAT=[{c:"#9fd3ee",hp:30},{c:"#d39a5c",hp:60},{c:"#9aa3b5",hp:110}];
+  const build=()=>{
+    const out=[],mk=(x,y,w,hh,shape)=>{const m=MAT[R(0,2)];out.push({x,y,w,h:hh,shape:shape||"rect",hp:m.hp,max:m.hp,col:m.c,vy:0});};
+    let x=R(400,450);const n=R(2,3);
+    for(let t=0;t<n;t++){
+      const w=R(70,120);if(x+w+6>W-10)break;
+      let y=G;const lv=R(1,4);
+      for(let l=0;l<lv;l++){
+        const ph=R(45,75);if(y-ph-14<90)break;
+        mk(x,y-ph,14,ph);mk(x+w-14,y-ph,14,ph);
+        if(w>=90&&R(0,1))mk(x+w/2-15,y-30,30,30);
+        y-=ph;mk(x-6,y-14,w+12,14);y-=14;
+      }
+      const top=R(0,2);
+      if(top===0)mk(x+w*.15,y-40,w*.7,40,"tri");else if(top===1)mk(x+w/2-18,y-36,36,36,"circ");else mk(x+w/2-15,y-30,30,30);
+      x+=w+R(30,60);
+    }
+    return out;
+  };
+  let blocks=build(),parts=[],ball=null,drag=null,shots=0,done=false,alive=true,raf=0,last=0,still=0,said="";
+  const total=blocks.length;
+  const hit=(b,d)=>{if(b.dead)return;b.hp-=d;if(b.hp<=0){b.dead=true;
+    for(let i=0;i<8;i++)parts.push({x:b.x+Math.random()*b.w,y:b.y+Math.random()*b.h,vx:R(-160,160),vy:R(-260,-40),c:b.col,life:1});}};
+  const settle=dt=>{
+    blocks.sort((a,b)=>(b.y+b.h)-(a.y+a.h));
+    for(const b of blocks){if(b.dead)continue;
+      let sup=G,lo=Infinity,hi=-Infinity;
+      for(const o of blocks){if(o===b||o.dead)continue;
+        if(o.x<b.x+b.w-2&&o.x+o.w>b.x+2&&o.y>=b.y+b.h-1&&o.y<=sup){if(o.y<sup-.5){sup=o.y;lo=Infinity;hi=-Infinity;}lo=Math.min(lo,o.x);hi=Math.max(hi,o.x+o.w);}}
+      if(b.y+b.h<sup-.5){b.vy+=GR*dt;b.y+=b.vy*dt;
+        if(b.y+b.h>=sup){b.y=sup-b.h;const v=b.vy;b.vy=0;
+          if(v>300){hit(b,(v-300)*.2);for(const o of blocks)if(!o.dead&&o!==b&&Math.abs(o.y-sup)<1&&o.x<b.x+b.w&&o.x+o.w>b.x)hit(o,(v-300)*.15);}}}
+      else{b.vy=0;const cx=b.x+b.w/2;if(sup<G&&b.w>30&&(lo>cx||hi<cx))hit(b,b.hp+1);}
+    }
+  };
+  const collide=bl=>{
+    for(const b of blocks){if(b.dead)continue;
+      const cx=Math.max(b.x,Math.min(bl.x,b.x+b.w)),cy=Math.max(b.y,Math.min(bl.y,b.y+b.h));
+      let dx=bl.x-cx,dy=bl.y-cy,d=Math.hypot(dx,dy);
+      if(d>=bl.r)continue;
+      if(d<1e-6){dx=0;dy=-1;d=1;}
+      const nx=dx/d,ny=dy/d,vn=bl.vx*nx+bl.vy*ny;
+      bl.x=cx+nx*bl.r;bl.y=cy+ny*bl.r;
+      if(vn<0){if(-vn>80)hit(b,-vn*.12);
+        if(b.dead){bl.vx*=.75;bl.vy*=.75;}else{bl.vx-=1.45*vn*nx;bl.vy-=1.45*vn*ny;bl.vx*=.9;}}
+    }
+  };
+  const ballPos=()=>drag?{x:SX+drag.px,y:Math.min(SY+drag.py,G-14)}:{x:SX,y:SY};
+  const step=dt=>{
+    for(let i=0;i<4;i++){const d=dt/4;
+      if(ball){ball.vy+=GR*d;ball.x+=ball.vx*d;ball.y+=ball.vy*d;collide(ball);
+        if(ball.y+ball.r>G){ball.y=G-ball.r;if(ball.vy>0)ball.vy=-ball.vy*.35;ball.vx*=.97;}}}
+    if(ball){ball.t+=dt;still=Math.hypot(ball.vx,ball.vy)<30?still+dt:0;
+      if(still>.5||ball.t>8||ball.x>W+60||ball.x<-60){ball=null;still=0;}}
+    settle(dt);blocks=blocks.filter(b=>!b.dead);
+    for(const p of parts){p.vy+=GR*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt*1.2;}
+    parts=parts.filter(p=>p.life>0);
+    const t=`Lancer n° ${shots+(ball?0:1)} · ${total-blocks.length} pièce${total-blocks.length>1?"s":""} détruite${total-blocks.length>1?"s":""} sur ${total}`;
+    if(t!==said){said=t;info.textContent=t;}
+    if(!blocks.length&&!done){done=true;setTimeout(finish,1000);}
+  };
+  const drawBall=(x,y)=>{c.fillStyle="#c9471f";c.strokeStyle="#1c2b4a";c.lineWidth=2;c.beginPath();c.arc(x,y,12,0,Math.PI*2);c.fill();c.stroke();
+    c.fillStyle="rgba(255,255,255,.5)";c.beginPath();c.arc(x-4,y-4,3.5,0,Math.PI*2);c.fill();};
+  const draw=()=>{
+    c.fillStyle="#eaf2fb";c.fillRect(0,0,W,H);
+    c.fillStyle="#cfe6d6";c.fillRect(0,G,W,H-G);c.fillStyle="#17805a";c.fillRect(0,G,W,4);
+    c.lineCap="round";c.lineJoin="round";c.strokeStyle="#7a4a24";c.lineWidth=10;
+    c.beginPath();c.moveTo(SX,G);c.lineTo(SX,SY+40);c.lineTo(SX-16,SY);c.moveTo(SX,SY+40);c.lineTo(SX+16,SY);c.stroke();
+    if(!ball&&!done){const bp=ballPos();
+      if(drag){c.fillStyle="rgba(28,43,74,.35)";const vx=-drag.px*7.5,vy=-drag.py*7.5;
+        for(let k=1;k<=14;k++){const t=k*.06;c.beginPath();c.arc(bp.x+vx*t,bp.y+vy*t+GR*t*t/2,3,0,Math.PI*2);c.fill();}}
+      c.strokeStyle="#5a3418";c.lineWidth=5;c.beginPath();c.moveTo(SX-16,SY);c.lineTo(bp.x,bp.y);c.lineTo(SX+16,SY);c.stroke();
+      drawBall(bp.x,bp.y);}
+    for(const b of blocks){
+      c.fillStyle=b.col;c.strokeStyle="#1c2b4a";c.lineWidth=2;c.beginPath();
+      if(b.shape==="tri"){c.moveTo(b.x,b.y+b.h);c.lineTo(b.x+b.w/2,b.y);c.lineTo(b.x+b.w,b.y+b.h);c.closePath();}
+      else if(b.shape==="circ")c.arc(b.x+b.w/2,b.y+b.h/2,b.w/2,0,Math.PI*2);
+      else c.rect(b.x,b.y,b.w,b.h);
+      c.fill();c.stroke();
+      if(b.hp<b.max){c.save();c.clip();c.strokeStyle="rgba(28,43,74,.55)";c.lineWidth=1.5;c.beginPath();
+        c.moveTo(b.x+b.w*.2,b.y);c.lineTo(b.x+b.w*.55,b.y+b.h*.5);c.lineTo(b.x+b.w*.35,b.y+b.h);
+        if(b.hp<b.max/2){c.moveTo(b.x+b.w,b.y+b.h*.3);c.lineTo(b.x+b.w*.5,b.y+b.h*.55);}c.stroke();c.restore();}
+    }
+    if(ball)drawBall(ball.x,ball.y);
+    for(const p of parts){c.globalAlpha=Math.max(0,p.life);c.fillStyle=p.c;c.fillRect(p.x-3,p.y-3,6,6);}c.globalAlpha=1;
+  };
+  const pt=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height};};
+  cv.addEventListener("pointerdown",e=>{if(ball||done)return;const p=pt(e);drag={sx:p.x,sy:p.y,px:0,py:0};try{cv.setPointerCapture(e.pointerId);}catch(_){}e.preventDefault();});
+  cv.addEventListener("pointermove",e=>{if(!drag)return;const p=pt(e);let dx=p.x-drag.sx,dy=p.y-drag.sy;const l=Math.hypot(dx,dy);if(l>MAXP){dx*=MAXP/l;dy*=MAXP/l;}drag.px=dx;drag.py=dy;});
+  cv.addEventListener("pointerup",()=>{if(!drag)return;const bp=ballPos(),px=drag.px,py=drag.py;drag=null;
+    if(Math.hypot(px,py)<15)return;ball={x:bp.x,y:bp.y,vx:-px*7.5,vy:-py*7.5,r:12,t:0};shots++;});
+  cv.addEventListener("pointercancel",()=>{drag=null;});
+  function finish(){
+    if(!alive)return;
+    show(null,topBar("Accueil",back),h("h1",null,"Construction détruite !"),
+      party("Miaou ! Tout est par terre !",14,"ok"),
+      h("p",null,`Tu as tout détruit en ${shots} lancer${shots>1?"s":""}.`),
+      h("div",{class:"actions"},
+        st.points>=SLING_COST?h("button",{class:"btn go",type:"button",tap:()=>sling(back)},`Rejouer (− ${fmt(SLING_COST)} points)`):null,
+        h("button",{class:"btn alt",type:"button",tap:back},"Retour à l'accueil")));
+  }
+  show(null,topBar("Arrêter",back,"Le lance-pierre de Micha"),
+    h("div",{class:"hometop"},h("h1",null,"Le lance-pierre de Micha"),pointsEl()),
+    h("p",{class:"muted"},"Tire la balle vers l'arrière, vise, puis lâche. Détruis toute la construction !"),
+    h("div",{class:"stage"},cv,info));
+  const loop=t=>{const dt=Math.min(.033,(t-(last||t))/1000);last=t;step(dt);draw();if(alive)raf=requestAnimationFrame(loop);};
+  raf=requestAnimationFrame(loop);
+  cleanup=()=>{alive=false;cancelAnimationFrame(raf);};
+}
 window.__SUBJECTS=SUBJECTS.concat(EXTRA);window.__st=()=>st;
 (function(){
   const m=location.hash.match(/^#p=([A-Za-z0-9_-]+)$/);

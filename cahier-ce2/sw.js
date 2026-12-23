@@ -1,7 +1,7 @@
 /* Mon cahier de CE2 : mise en mémoire pour un usage sans connexion.
    Changer le numéro de version ci-dessous à chaque nouvelle version du cahier. */
-const CACHE = "cahier-ce2-v8";
-const FILES = ["./", "index.html", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png"];
+const CACHE = "cahier-ce2-v9";
+const FILES = ["./", "index.html", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png", "paw.webp"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
